@@ -4,12 +4,14 @@ Raw HTML elements are banned outside `components/ui/`. A manifest lists each ban
 
 Layout: files below use the `src/` layout. In a project whose `components/` and `app/` sit at the repo root, drop the `src/` prefix — the scripts auto-detect `src/components/ui` or `components/ui` (override with `DS_UI_DIR`).
 
+Vite single-page apps: there is no `app/` folder. Keep the primitives in `src/components/ui` (or `client/src/components/ui`) and put the catalogue in any folder with a `page.tsx` or `index.tsx`, such as `client/src/pages/design-system/`, then set `DS_PAGE_DIR` to that folder (relative to the project root) wherever `check-ds-page.ts` runs: `DS_PAGE_DIR=client/src/pages/design-system bun scripts/check-ds-page.ts`. Route it at `/design-system` with the router of your choice. Put the variable in the `check:ds` script and the lint-staged entry so every layer sees it.
+
 ## Check
 
 - [ ] `src/components/ui/manifest.ts` exists and is identical to this module's copy (generic — never edited per project)
 - [ ] `src/components/ui/manifest.config.ts` exists (the per-project file: `ENABLED_RULES`, `PRESET_OVERRIDES`, `CUSTOM_RULES`)
 - [ ] `scripts/check-design-system.ts`, `scripts/check-ds-coverage.ts` and `scripts/check-ds-page.ts` exist and are identical to this module's copies
-- [ ] `src/app/design-system/page.tsx` exists and serves `/design-system`
+- [ ] `src/app/design-system/page.tsx` exists and serves `/design-system` (Vite: `page.tsx` or `index.tsx` in the folder named by `DS_PAGE_DIR`)
 - [ ] The page has all eight sections, each an element with the id shown (`bun scripts/check-ds-page.ts` enforces the ids and that every manifest component is named):
   - [ ] **Principles** (`ds-principles`) — the rules that settle design arguments
   - [ ] **Foundations** (`ds-foundations`) — color, type scale, spacing/grid, radius, elevation, motion, iconography
@@ -69,7 +71,7 @@ Layout: files below use the `src/` layout. In a project whose `components/` and 
    }
    ```
    The hook exits `2` when the content being written introduces a raw tag outside `components/ui`, which blocks the tool call and feeds the message back to the agent. Lines already present in the file are not flagged, so editing legacy code stays possible.
-8. Install `bun` if missing (`brew install oven-sh/bun/bun`) — the scripts are TypeScript run directly by bun.
+8. Install `bun` if missing (`brew install oven-sh/bun/bun`) — the scripts are TypeScript run directly by bun. Better, add it as a dev dependency (`pnpm add -D bun`, or `npm install -D bun`): `bun` then resolves from `node_modules/.bin` in package scripts, lint-staged and the husky hooks, so contributors need no global install. The Claude Code hook in `.claude/settings.json` calls `bun` directly and still needs it on `PATH`.
 9. Build the components, then turn enforcement on one rule at a time: add the primitive to `components/ui/`, add its preset name to `ENABLED_RULES` in `manifest.config.ts` (presets live in `manifest.ts`: `raw-input`, `raw-textarea`, `raw-select`, `raw-button`, `raw-label`, `raw-heading`, `raw-p`, `raw-span`, `raw-code`, `raw-anchor`, `raw-div`, `raw-stack`), add a live example to `/design-system`, then migrate call sites. Run `bun scripts/check-design-system.ts --all` to list what remains.
 10. Re-run the Check section.
 

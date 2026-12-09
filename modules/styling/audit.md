@@ -3,8 +3,8 @@
 ## Check
 
 - [ ] `tailwindcss` v4 in dependencies
-- [ ] `@tailwindcss/postcss` in devDependencies
-- [ ] PostCSS config references `@tailwindcss/postcss`
+- [ ] `@tailwindcss/postcss` in devDependencies (a Vite project may use `@tailwindcss/vite` instead; the two are equal)
+- [ ] PostCSS config references `@tailwindcss/postcss`, or the Vite config registers `@tailwindcss/vite` in `plugins`
 - [ ] Global CSS imports Tailwind via `@import "tailwindcss"`
 - [ ] shadcn/ui initialized (`components.json` exists)
 - [ ] `class-variance-authority` in dependencies
@@ -13,8 +13,8 @@
 - [ ] `cn()` utility exists in `src/lib/utils.ts`
 - [ ] `scripts/check-page-frame.mjs` exists and is byte-identical to this module's copy
 - [ ] `package.json` has a `"check:page-frame"` script running `node scripts/check-page-frame.mjs`
-- [ ] Root layout `<body>` has `min-h-dvh` (or `min-height: 100dvh` in global CSS, with `min-height: 100vh` on the line before as fallback) together with `flex` and `flex-col`
-- [ ] The root layout wraps `{children}` in a frame (`flex flex-1 flex-col`) and a content area (`flex flex-1 flex-col`); a layout that holds a `<footer>` has a `flex-1` element before it and the footer is a normal flex child
+- [ ] Root layout `<body>` (in a Vite single-page app, the `<body>` in `index.html`) has `min-h-dvh` (or `min-height: 100dvh` in global CSS, with `min-height: 100vh` on the line before as fallback) together with `flex` and `flex-col`
+- [ ] The root layout (or, in a single-page app, the app-shell component) wraps `{children}` in a frame (`flex flex-1 flex-col`) and a content area (`flex flex-1 flex-col`); a layout that holds a `<footer>` has a `flex-1` element before it and the footer is a normal flex child
 - [ ] No `h-screen`, `h-dvh`, `height: 100vh` or `overflow: auto` on `<body>`, the frame or the content area
 - [ ] No `fixed` or `sticky` footer; a fixed bottom notice (cookie bar) has a spacer in the flow
 - [ ] `pnpm run check:page-frame` exits 0
@@ -47,11 +47,21 @@ Common mistakes:
 - Nested scroll containers (`overflow: auto` or a fixed height on the frame or content): the page scrolls inside itself and the footer is no longer the bottom of the page. Use `min-height`, never `height`.
 - A fixed notice at the bottom (cookie bar) that is not allowed for: reserve its height with a spacer in the flow so the footer is not buried.
 
-`scripts/check-page-frame.mjs` reads the root layout and global CSS. It fails when `<body>` lacks `min-h-dvh`, `flex` or `flex-col` (or the CSS equivalents), uses `min-h-screen`, or sets a fixed height; and when a literal `<footer>` in the root layout is `fixed`/`sticky` or has no `flex-1` element before it. Manual checks: the `flex-1` frame and content area when the footer is a component or lives outside the root layout, a fixed or sticky footer component, nested scroll containers below `<body>`, and the cookie-bar spacer.
+`scripts/check-page-frame.mjs` reads the root layout and global CSS. It fails when `<body>` lacks `min-h-dvh`, `flex` or `flex-col` (or the CSS equivalents), uses `min-h-screen`, or sets a fixed height; and when a literal `<footer>` in the root layout is `fixed`/`sticky` or has no `flex-1` element before it. ### Vite single-page apps
+
+There is no root layout file: the `<body>` lives in `index.html` and the frame is an app-shell component. The script finds `index.html` (or `client/index.html`) when no `app/layout.tsx` exists, and then looks for global CSS at `src/index.css`, `src/globals.css`, `src/styles/globals.css`, `client/src/index.css` or `client/src/globals.css`. Name anything else with flags, which also work in a Next.js project:
+
+- `--layout <file>`: the file holding `<body>` (for example `web/app.html`)
+- `--frame <file>`: an app-shell component to check for a `<footer>` that is `fixed`/`sticky` or has no `flex-1` element before it; repeatable
+- `--css <file>`: the global CSS holding `body { ... }` rules
+
+Example script: `"check:page-frame": "node scripts/check-page-frame.mjs --frame src/components/AppShell.tsx"`. Next.js projects need none of this; detection and results are unchanged.
+
+Manual checks: the `flex-1` frame and content area when the footer is a component or lives outside the root layout, a fixed or sticky footer component, nested scroll containers below `<body>`, and the cookie-bar spacer.
 
 ## Apply
 
-1. Run `pnpm add tailwindcss @tailwindcss/postcss`
+1. Run `pnpm add tailwindcss @tailwindcss/postcss` (Vite: `pnpm add tailwindcss @tailwindcss/vite`, register `tailwindcss()` from `@tailwindcss/vite` in `vite.config.ts` `plugins`, and skip the PostCSS config in step 2)
 2. Create/update `postcss.config.mjs`:
    ```js
    export default {

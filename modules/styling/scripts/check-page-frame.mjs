@@ -3,23 +3,49 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const argv = process.argv.slice(2);
-const rootIdx = argv.indexOf("--root");
-const root = resolve(rootIdx >= 0 ? argv[rootIdx + 1] : process.cwd());
+const flagValues = (name) =>
+  argv.flatMap((a, i) => (a === name && argv[i + 1] !== undefined ? [argv[i + 1]] : []));
+const root = resolve(flagValues("--root")[0] ?? process.cwd());
+const firstExisting = (candidates) =>
+  candidates.map((p) => join(root, p)).find((p) => existsSync(p));
 
-const layoutPath = ["src/app/layout.tsx", "app/layout.tsx"]
-  .map((p) => join(root, p))
-  .find((p) => existsSync(p));
-const cssPath = ["src/app/globals.css", "app/globals.css"]
-  .map((p) => join(root, p))
-  .find((p) => existsSync(p));
+const layoutFlag = flagValues("--layout")[0];
+const layoutPath = layoutFlag
+  ? resolve(root, layoutFlag)
+  : (firstExisting(["src/app/layout.tsx", "app/layout.tsx"]) ??
+    firstExisting(["index.html", "client/index.html"]));
+const spaLayout = layoutPath?.endsWith(".html") ?? false;
+const cssFlag = flagValues("--css")[0];
+const cssPath = cssFlag
+  ? resolve(root, cssFlag)
+  : firstExisting(
+      spaLayout
+        ? [
+            "src/index.css",
+            "src/globals.css",
+            "src/styles/globals.css",
+            "client/src/index.css",
+            "client/src/globals.css",
+          ]
+        : ["src/app/globals.css", "app/globals.css"],
+    );
+const framePaths = flagValues("--frame").map((p) => resolve(root, p));
 
-if (!layoutPath) {
-  console.error("check-page-frame: no root layout (src/app/layout.tsx or app/layout.tsx)");
+if (!layoutPath || !existsSync(layoutPath)) {
+  console.error(
+    "check-page-frame: no root layout (src/app/layout.tsx, app/layout.tsx or index.html; pass --layout <file> to point at it)",
+  );
   process.exit(2);
+}
+for (const p of [...framePaths, ...(cssFlag ? [cssPath] : [])]) {
+  if (!existsSync(p)) {
+    console.error(`check-page-frame: file not found: ${p}`);
+    process.exit(2);
+  }
 }
 
 const layout = readFileSync(layoutPath, "utf-8");
-const css = cssPath ? readFileSync(cssPath, "utf-8") : "";
+const css = cssPath && existsSync(cssPath) ? readFileSync(cssPath, "utf-8") : "";
 const problems = [];
 
 const bodyMatch = layout.match(/<body\b([^>]*)>/);
@@ -50,18 +76,25 @@ if (bodyClasses.has("min-h-screen") && !bodyClasses.has("min-h-dvh")) {
   problems.push("<body> uses min-h-screen (100vh); use min-h-dvh");
 }
 
-const footerAt = layout.search(/<footer\b/);
-if (footerAt >= 0) {
-  const beforeFooter = layout.slice(0, footerAt);
-  if (!tokens(beforeFooter.slice(beforeFooter.search(/<body\b/))).has("flex-1")) {
-    problems.push("layout holds a <footer> but no flex-1 element comes before it in <body>");
+const checkFooter = (source, label) => {
+  const footerAt = source.search(/<footer\b/);
+  if (footerAt < 0) return;
+  const beforeFooter = source.slice(0, footerAt);
+  const bodyAt = beforeFooter.search(/<body\b/);
+  const frameStart = bodyAt >= 0 || label === "layout" ? bodyAt : 0;
+  if (!tokens(beforeFooter.slice(frameStart)).has("flex-1")) {
+    problems.push(
+      `${label} holds a <footer> but no flex-1 element comes before it${label === "layout" ? " in <body>" : ""}`,
+    );
   }
-  const footerTag = layout.slice(footerAt).match(/<footer\b[^>]*>/)?.[0] ?? "";
+  const footerTag = source.slice(footerAt).match(/<footer\b[^>]*>/)?.[0] ?? "";
   const footerClasses = tokens(footerTag);
   if (footerClasses.has("fixed") || footerClasses.has("sticky")) {
     problems.push("<footer> must be a normal flex child, not fixed or sticky");
   }
-}
+};
+checkFooter(layout, "layout");
+for (const p of framePaths) checkFooter(readFileSync(p, "utf-8"), `frame ${p}`);
 
 if (problems.length > 0) {
   for (const p of problems) console.error(`check-page-frame: ${p}`);
