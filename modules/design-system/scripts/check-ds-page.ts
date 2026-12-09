@@ -5,7 +5,7 @@
  *
  * A component "appears" when its name (every capitalized identifier in a rule's
  * `component` field, e.g. `<Box> or <Stack>` -> Box, Stack) occurs in the source
- * of the catalogue page (`page.tsx` or `index.tsx`) or any file beside it.
+ * of the catalogue page (`page.tsx`; in a DS_PAGE_DIR folder `index.tsx` too) or any file beside it.
  * The page folder is auto-detected (`src/app/design-system`, `app/design-system`);
  * set DS_PAGE_DIR (relative to the project root) to override, for example
  * `client/src/pages/design-system` in a Vite single-page app.
@@ -43,8 +43,6 @@ const REQUIRED_SECTIONS = [
   "ds-governance",
 ];
 
-const PAGE_FILES = ["page.tsx", "index.tsx"];
-
 function firstExisting(candidates: string[], markers: string[]): string | null {
   for (const candidate of candidates) {
     const abs = resolve(ROOT, candidate);
@@ -73,13 +71,17 @@ if (!uiDir) {
   process.exit(2);
 }
 
+const pageOverride = process.env.DS_PAGE_DIR;
 const pageDir = firstExisting(
-  process.env.DS_PAGE_DIR ? [process.env.DS_PAGE_DIR] : PAGE_DIR_CANDIDATES,
-  PAGE_FILES,
+  pageOverride ? [pageOverride] : PAGE_DIR_CANDIDATES,
+  pageOverride ? ["page.tsx", "index.tsx"] : ["page.tsx"],
 );
 if (!pageDir) {
+  const searched = pageOverride
+    ? `${pageOverride} (DS_PAGE_DIR; needs page.tsx or index.tsx)`
+    : "src/app/design-system and app/design-system (set DS_PAGE_DIR to use another folder)";
   process.stderr.write(
-    "check-ds-page: the /design-system catalogue page is required but no page.tsx or index.tsx was found in app/design-system (set DS_PAGE_DIR to override).\n",
+    `check-ds-page: the /design-system catalogue page is required but was not found in ${searched}.\n`,
   );
   process.exit(1);
 }

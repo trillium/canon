@@ -14,7 +14,7 @@ const NEXT_LAYOUT = `export default function L({ children }) {
   </body></html>);
 }`;
 const html = (body: string) =>
-  `<!doctype html><html><head></head>${body}<div id="root"></div></body></html>`;
+  `<!doctype html><html><head></head>${body}<div id="root" class="flex flex-1 flex-col"></div></body></html>`;
 
 const roots: string[] = [];
 
@@ -115,8 +115,36 @@ describe("check-page-frame on a Vite single-page app", () => {
     expect(noGrow.output).toContain("no flex-1 element");
   });
 
-  it("exits 2 when a --frame file does not exist", () => {
+  it("rejects a bare mount element that does not let the frame fill the screen", () => {
+    const bare = `<!doctype html><html>${GOOD_BODY}<div id="root"></div></body></html>`;
+    const root = project({ "index.html": bare });
+    const result = check(root);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("#root");
+  });
+
+  it("accepts a mount element made a flex column by a #root CSS rule", () => {
+    const bare = `<!doctype html><html>${GOOD_BODY}<div id="root"></div></body></html>`;
+    const root = project({
+      "index.html": bare,
+      "src/index.css": "#root { flex: 1; display: flex; flex-direction: column; }",
+    });
+    expect(check(root).status).toBe(0);
+  });
+
+  it("exits 2 naming a --frame file that does not exist", () => {
     const root = project({ "index.html": html(GOOD_BODY) });
-    expect(check(root, "--frame", "src/Missing.tsx").status).toBe(2);
+    const result = check(root, "--frame", "src/Missing.tsx");
+    expect(result.status).toBe(2);
+    expect(result.output).toContain("file not found");
+    expect(result.output).toContain("Missing.tsx");
+  });
+
+  it("exits 2 naming a --css file that does not exist", () => {
+    const root = project({ "index.html": html(GOOD_BODY) });
+    const result = check(root, "--css", "src/missing.css");
+    expect(result.status).toBe(2);
+    expect(result.output).toContain("file not found");
+    expect(result.output).toContain("missing.css");
   });
 });

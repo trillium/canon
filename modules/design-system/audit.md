@@ -4,7 +4,24 @@ Raw HTML elements are banned outside `components/ui/`. A manifest lists each ban
 
 Layout: files below use the `src/` layout. In a project whose `components/` and `app/` sit at the repo root, drop the `src/` prefix — the scripts auto-detect `src/components/ui` or `components/ui` (override with `DS_UI_DIR`).
 
-Vite single-page apps: there is no `app/` folder. Keep the primitives in `src/components/ui` (or `client/src/components/ui`) and put the catalogue in any folder with a `page.tsx` or `index.tsx`, such as `client/src/pages/design-system/`, then set `DS_PAGE_DIR` to that folder (relative to the project root) wherever `check-ds-page.ts` runs: `DS_PAGE_DIR=client/src/pages/design-system bun scripts/check-ds-page.ts`. Route it at `/design-system` with the router of your choice. Put the variable in the `check:ds` script and the lint-staged entry so every layer sees it.
+Vite single-page apps: there is no `app/` folder. Keep the primitives in `src/components/ui` (or `client/src/components/ui`) and put the catalogue in any folder with a `page.tsx` or `index.tsx`, such as `client/src/pages/design-system/`. Route it at `/design-system` with the router of your choice. Point the scripts at the real folders with two variables, relative to the project root: `DS_UI_DIR=client/src/components/ui` and `DS_PAGE_DIR=client/src/pages/design-system` (`DS_PAGE_DIR` is the only place `index.tsx` counts; the default folders need `page.tsx`, as Next.js serves only that).
+
+Every layer needs both variables, and lint-staged runs commands without a shell, so `VAR=value cmd` does not work there. Set them in package scripts (which have a shell) and call those:
+
+```json
+"scripts": {
+  "check:ds": "DS_UI_DIR=client/src/components/ui bun scripts/check-design-system.ts --all && DS_UI_DIR=client/src/components/ui bun scripts/check-ds-coverage.ts && pnpm run check:ds:page",
+  "check:ds:staged": "DS_UI_DIR=client/src/components/ui bun scripts/check-design-system.ts --staged-only",
+  "check:ds:page": "DS_UI_DIR=client/src/components/ui DS_PAGE_DIR=client/src/pages/design-system bun scripts/check-ds-page.ts"
+},
+"lint-staged": {
+  "*.{jsx,tsx}": "pnpm run check:ds:staged",
+  "client/src/components/ui/**": "pnpm run check:ds:page",
+  "client/src/pages/design-system/**": "pnpm run check:ds:page"
+}
+```
+
+On Windows, use `cross-env` in these scripts. The Claude Code hook in `.claude/settings.json` runs in a shell, so prefix its command with `DS_UI_DIR=client/src/components/ui`.
 
 ## Check
 
@@ -23,6 +40,7 @@ Vite single-page apps: there is no `app/` folder. Keep the primitives in `src/co
   - [ ] **Governance** (`ds-governance`) — add/change process, opt-out directives, enforcement rules table (rendered from the manifest), owner
 - [ ] Enforcement blocks rather than warns: the pre-commit hook exits non-zero on a violation, pre-push re-runs the full sweep, the CI `design-system` job fails the PR (this catches `git commit --no-verify`), and hooks install automatically through `"prepare": "husky"` on `pnpm install` / `bun install`
 - [ ] `src/test/design-system-enforcement.test.ts` exists, is identical to this module's copy, and passes — it proves a commit with a raw `<div>` is rejected
+- [ ] `src/test/check-ds-page.test.ts` exists, is identical to this module's copy, and passes — it proves the catalogue page is found in the default folders and in `DS_PAGE_DIR`
 - [ ] The `test` job in `ci.yml` has `oven-sh/setup-bun` (the enforcement test shells out to `bun`)
 - [ ] `package.json` has a `check:ds` script running all three scripts
 - [ ] `lint-staged` runs `bun scripts/check-design-system.ts --staged-only` on `*.{jsx,tsx}`
@@ -38,7 +56,7 @@ Vite single-page apps: there is no `app/` folder. Keep the primitives in `src/co
 1. Copy `src/components/ui/manifest.ts` and `src/components/ui/manifest.config.ts` from this module to the project.
 2. Copy `scripts/check-design-system.ts`, `scripts/check-ds-coverage.ts` and `scripts/check-ds-page.ts` from this module.
 3. Copy `src/app/design-system/page.tsx` and replace each TODO section with the project's real content: swatches and the type scale under Foundations, semantic tokens with light/dark values under Tokens, and a live example of every manifest component under Components.
-3a. Copy `src/test/design-system-enforcement.test.ts` and add `oven-sh/setup-bun` to the `test` job in `ci.yml`.
+3a. Copy `src/test/design-system-enforcement.test.ts` and `src/test/check-ds-page.test.ts` and add `oven-sh/setup-bun` to the `test` job in `ci.yml`.
 4. Add the scripts and lint-staged entries to `package.json` (merge into the existing arrays — see the hooks module):
    ```json
    "scripts": {

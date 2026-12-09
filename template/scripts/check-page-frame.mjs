@@ -76,6 +76,28 @@ if (bodyClasses.has("min-h-screen") && !bodyClasses.has("min-h-dvh")) {
   problems.push("<body> uses min-h-screen (100vh); use min-h-dvh");
 }
 
+if (spaLayout) {
+  const mountTag = layout.match(/<(?:div|main)\b[^>]*\bid=["'](?:root|app)["'][^>]*>/)?.[0];
+  if (mountTag) {
+    const mountId = mountTag.match(/\bid=["'](\w+)["']/)[1];
+    const mountClasses = tokens(mountTag);
+    const mountRule = [...css.matchAll(new RegExp(`(?<![\\w-])#${mountId}\\s*\\{([^}]*)\\}`, "g"))]
+      .map((m) => m[1])
+      .join(";");
+    const growsInCss =
+      /(?<![\w-])flex(?:-grow)?:\s*1/.test(mountRule) &&
+      /display:\s*flex(?![\w-])/.test(mountRule) &&
+      /flex-direction:\s*column/.test(mountRule);
+    const growsInClasses =
+      mountClasses.has("flex") && mountClasses.has("flex-1") && mountClasses.has("flex-col");
+    if (!growsInClasses && !growsInCss) {
+      problems.push(
+        `#${mountId} (where the app renders) needs flex, flex-1 and flex-col (or the CSS equivalents); between <body> and the frame it otherwise stops the frame filling the screen`,
+      );
+    }
+  }
+}
+
 const checkFooter = (source, label) => {
   const footerAt = source.search(/<footer\b/);
   if (footerAt < 0) return;

@@ -1,11 +1,16 @@
 // @vitest-environment node
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 const PROJECT = process.cwd();
+const UI_SOURCE =
+  process.env.DS_UI_DIR ??
+  ["src/components/ui", "components/ui"].find((dir) =>
+    existsSync(resolve(PROJECT, dir, "manifest.ts")),
+  );
 const SECTIONS = [
   "ds-principles",
   "ds-foundations",
@@ -27,9 +32,12 @@ function project(pageFiles: Record<string, string>) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), content);
   };
-  for (const file of ["scripts/check-ds-page.ts", "src/components/ui/manifest.ts"]) {
-    mkdirSync(dirname(join(root, file)), { recursive: true });
-    copyFileSync(resolve(PROJECT, file), join(root, file));
+  for (const [from, to] of [
+    ["scripts/check-ds-page.ts", "scripts/check-ds-page.ts"],
+    [`${UI_SOURCE}/manifest.ts`, "src/components/ui/manifest.ts"],
+  ]) {
+    mkdirSync(dirname(join(root, to)), { recursive: true });
+    copyFileSync(resolve(PROJECT, from), join(root, to));
   }
   write(
     "src/components/ui/manifest.config.ts",
@@ -48,6 +56,7 @@ function project(pageFiles: Record<string, string>) {
 function check(root: string, env: Record<string, string> = {}) {
   const baseEnv = { ...process.env };
   delete baseEnv.DS_PAGE_DIR;
+  delete baseEnv.DS_UI_DIR;
   const result = spawnSync("bun", ["scripts/check-ds-page.ts"], {
     cwd: root,
     env: { ...baseEnv, ...env },
@@ -92,6 +101,19 @@ describe("check-ds-page locates the catalogue page", () => {
     const result = check(root, { DS_PAGE_DIR: "client/src/pages/design-system" });
     expect(result.status).toBe(1);
     expect(result.output).toContain("DS_PAGE_DIR");
+  });
+
+  it("does not accept an index.tsx in the default Next.js folders, which Next does not serve", () => {
+    const root = project({ "src/app/design-system/index.tsx": FULL_PAGE });
+    const result = check(root);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("src/app/design-system and app/design-system");
+  });
+
+  it("names the DS_PAGE_DIR folder in the not-found error", () => {
+    const root = project({ "client/src/pages/design-system/notes.tsx": FULL_PAGE });
+    const result = check(root, { DS_PAGE_DIR: "client/src/pages/design-system" });
+    expect(result.output).toContain("not found in client/src/pages/design-system");
   });
 
   it("does not look in client/src/pages without the override", () => {
