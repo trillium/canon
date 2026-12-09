@@ -10,13 +10,14 @@ Every layer needs both variables, and lint-staged runs commands without a shell,
 
 ```json
 "scripts": {
-  "check:ds": "DS_UI_DIR=client/src/components/ui bun scripts/check-design-system.ts --all && DS_UI_DIR=client/src/components/ui bun scripts/check-ds-coverage.ts && pnpm run check:ds:page",
+  "check:ds": "DS_UI_DIR=client/src/components/ui bun scripts/check-design-system.ts --all && pnpm run check:ds:coverage && pnpm run check:ds:page",
+  "check:ds:coverage": "DS_UI_DIR=client/src/components/ui bun scripts/check-ds-coverage.ts",
   "check:ds:staged": "DS_UI_DIR=client/src/components/ui bun scripts/check-design-system.ts --staged-only",
   "check:ds:page": "DS_UI_DIR=client/src/components/ui DS_PAGE_DIR=client/src/pages/design-system bun scripts/check-ds-page.ts"
 },
 "lint-staged": {
   "*.{jsx,tsx}": "pnpm run check:ds:staged",
-  "client/src/components/ui/**": "pnpm run check:ds:page",
+  "client/src/components/ui/**": ["pnpm run check:ds:coverage", "pnpm run check:ds:page"],
   "client/src/pages/design-system/**": "pnpm run check:ds:page"
 }
 ```
