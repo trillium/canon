@@ -5,7 +5,10 @@
  *
  * A component "appears" when its name (every capitalized identifier in a rule's
  * `component` field, e.g. `<Box> or <Stack>` -> Box, Stack) occurs in the source
- * of `app/design-system/page.tsx` or any file beside it.
+ * of the catalogue page (`page.tsx`; in a DS_PAGE_DIR folder `index.tsx` too) or any file beside it.
+ * The page folder is auto-detected (`src/app/design-system`, `app/design-system`);
+ * set DS_PAGE_DIR (relative to the project root) to override, for example
+ * `client/src/pages/design-system` in a Vite single-page app.
  *
  * The page must also contain the eight required sections, each marked with an id:
  *   ds-principles, ds-foundations, ds-tokens, ds-components,
@@ -40,10 +43,10 @@ const REQUIRED_SECTIONS = [
   "ds-governance",
 ];
 
-function firstExisting(candidates: string[], marker: string): string | null {
+function firstExisting(candidates: string[], markers: string[]): string | null {
   for (const candidate of candidates) {
     const abs = resolve(ROOT, candidate);
-    if (existsSync(join(abs, marker))) return abs;
+    if (markers.some((marker) => existsSync(join(abs, marker)))) return abs;
   }
   return null;
 }
@@ -58,10 +61,9 @@ function readTree(dir: string): string {
   return combined;
 }
 
-const uiDir = firstExisting(
-  process.env.DS_UI_DIR ? [process.env.DS_UI_DIR] : UI_DIR_CANDIDATES,
+const uiDir = firstExisting(process.env.DS_UI_DIR ? [process.env.DS_UI_DIR] : UI_DIR_CANDIDATES, [
   "manifest.ts",
-);
+]);
 if (!uiDir) {
   process.stderr.write(
     "check-ds-page: cannot find components/ui/manifest.ts (looked in src/components/ui and components/ui; set DS_UI_DIR to override).\n",
@@ -69,10 +71,17 @@ if (!uiDir) {
   process.exit(2);
 }
 
-const pageDir = firstExisting(PAGE_DIR_CANDIDATES, "page.tsx");
+const pageOverride = process.env.DS_PAGE_DIR;
+const pageDir = firstExisting(
+  pageOverride ? [pageOverride] : PAGE_DIR_CANDIDATES,
+  pageOverride ? ["page.tsx", "index.tsx"] : ["page.tsx"],
+);
 if (!pageDir) {
+  const searched = pageOverride
+    ? `${pageOverride} (DS_PAGE_DIR; needs page.tsx or index.tsx)`
+    : "src/app/design-system and app/design-system (set DS_PAGE_DIR to use another folder)";
   process.stderr.write(
-    "check-ds-page: the /design-system catalogue page is required but app/design-system/page.tsx was not found.\n",
+    `check-ds-page: the /design-system catalogue page is required but was not found in ${searched}.\n`,
   );
   process.exit(1);
 }

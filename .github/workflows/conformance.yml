@@ -67,12 +67,15 @@ jobs:
           for f in scripts/check-design-system.ts scripts/check-ds-coverage.ts scripts/check-ds-page.ts \
             src/components/ui/manifest.ts src/components/ui/manifest.config.ts \
             src/app/design-system/page.tsx \
-            src/test/design-system-enforcement.test.ts .claude/settings.json; do
+            src/test/design-system-enforcement.test.ts src/test/check-ds-page.test.ts .claude/settings.json; do
             diff "modules/design-system/$f" "template/$f"
           done
 
       - name: Check styling scripts/check-page-frame.mjs matches template
         run: diff modules/styling/scripts/check-page-frame.mjs template/scripts/check-page-frame.mjs
+
+      - name: Check styling src/test/check-page-frame.test.ts matches template
+        run: diff modules/styling/src/test/check-page-frame.test.ts template/src/test/check-page-frame.test.ts
 
       - name: Check every module has an audit.md with Check, Apply and Conflicts sections
         run: |
