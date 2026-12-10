@@ -68,6 +68,7 @@ canon/
     css-normalize/       # opt-in: CSS reset, self-hosted fonts, no system-font stacks
     data-seam/           # only one folder imports the database client, shrinking allow-list
   template/              # skeleton Next.js app, all modules applied
+  examples/starter/      # runnable starter app with all checks and CI, see examples/README.md
 ```
 
 ## Contributing Back
